@@ -131,6 +131,7 @@ class MainActivity: FlutterFragmentActivity() {
         var stepCount = 0
         var lastMagnitude = 0.0
         var sensorEventListener: SensorEventListener? = null
+        var lastStepTime: Long = 0
 
         val magnitudeHistory = mutableListOf<Double>()
         val historySize = 10
@@ -158,10 +159,16 @@ class MainActivity: FlutterFragmentActivity() {
                             }
                             val avgMagnitude = magnitudeHistory.average()
 
-                            if (magnitude > 12 && lastMagnitude <= 12) {
-                                stepCount++
+
+                            val currentTime = System.currentTimeMillis()
+
+                            if (avgMagnitude > 12.8 && lastMagnitude <= 12.8) {
+                                if (currentTime - lastStepTime > 300){
+                                    stepCount++
+                                    lastStepTime = currentTime
+                                }
                             }
-                            lastMagnitude = magnitude
+                            lastMagnitude = avgMagnitude
 
                             val newActivityType = when {
                                 avgMagnitude < 10.5 -> "stationary"

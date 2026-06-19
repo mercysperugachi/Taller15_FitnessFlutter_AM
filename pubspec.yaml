@@ -17,7 +17,11 @@ dependencies:
   get_it: ^7.6.4
 
   # Manejo de permisos
+  # Manejo de permisos
   permission_handler: ^11.0.1
+
+  sensors_plus: ^5.0.1
+  flutter_tts: ^3.8.3
 
 dev_dependencies:
   flutter_test:
