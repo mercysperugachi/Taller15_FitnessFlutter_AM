@@ -1,13 +1,9 @@
-import 'package:flutter/services.dart';
+import 'dart:async';
+import 'dart:math';
+import 'package:sensors_plus/sensors_plus.dart';
 import 'package:permission_handler/permission_handler.dart';
-import '../../../../core/platform/platform_channels.dart';
 import '../../domain/entities/step_data.dart';
 
-/// DataSource para acelerómetro usando EventChannel
-///
-/// - EventChannel se usa para STREAMS de datos continuos
-/// - A diferencia de MethodChannel (petición/respuesta),
-///   EventChannel envía datos constantemente
 abstract class AccelerometerDataSource {
   Stream<StepData> get stepStream;
   Future<void> startCounting();
@@ -16,44 +12,61 @@ abstract class AccelerometerDataSource {
 }
 
 class AccelerometerDataSourceImpl implements AccelerometerDataSource {
-  /// EventChannel: para recibir stream de datos
-  final EventChannel _eventChannel = const EventChannel(
-    PlatformChannels.accelerometer
-  );
+  StreamSubscription<AccelerometerEvent>? _accelSubscription;
+  final StreamController<StepData> _stepController = StreamController<StepData>.broadcast();
 
-  /// MethodChannel auxiliar: para control (start/stop)
-  final MethodChannel _methodChannel = const MethodChannel(
-    '${PlatformChannels.accelerometer}/control'
-  );
+  int _stepCount = 0;
+  DateTime _lastStepTime = DateTime.now();
+  ActivityType _currentActivity = ActivityType.stationary;
 
   @override
-  Stream<StepData> get stepStream {
-    /// receiveBroadcastStream(): crea un stream que recibe
-    /// datos continuamente desde el lado Android
-    return _eventChannel.receiveBroadcastStream().map((event) {
-      return StepData.fromMap(event as Map<dynamic, dynamic>);
+  Stream<StepData> get stepStream => _stepController.stream;
+
+  @override
+  Future<void> startCounting() async {
+    _stepCount = 0;
+    
+    _accelSubscription = accelerometerEventStream().listen((AccelerometerEvent event) {
+      // 1. Calcular la magnitud del vector de aceleración
+      final magnitude = sqrt((event.x * event.x) + (event.y * event.y) + (event.z * event.z));
+      final now = DateTime.now();
+
+      // 2. Lógica de Podómetro (Misma que tenías en Kotlin)
+      if (magnitude > 12.8) {
+        if (now.difference(_lastStepTime).inMilliseconds > 300) {
+          _stepCount++;
+          _lastStepTime = now;
+        }
+      }
+
+      // 3. Lógica de tipo de actividad
+      if (magnitude < 10.5) {
+        _currentActivity = ActivityType.stationary;
+      } else if (magnitude < 13.5) {
+        _currentActivity = ActivityType.walking;
+      } else {
+        _currentActivity = ActivityType.running;
+      }
+
+      // 4. Emitir el nuevo estado al Stream
+      _stepController.add(StepData(
+        stepCount: _stepCount,
+        activityType: _currentActivity,
+        magnitude: magnitude,
+      ));
     });
   }
 
   @override
-  Future<void> startCounting() async {
-    await _methodChannel.invokeMethod('start');
-  }
-
-  @override
   Future<void> stopCounting() async {
-    await _methodChannel.invokeMethod('stop');
+    await _accelSubscription?.cancel();
+    _accelSubscription = null;
   }
 
   @override
   Future<bool> requestPermissions() async {
     final activityStatus = await Permission.activityRecognition.request();
-    
-    // Solicitamos sensores por si la librería lo requiere a bajo nivel, 
-    // pero ya no obligamos a que esté concedido para iniciar el contador.
     await Permission.sensors.request();
-    
-    // Solo validamos que la actividad física esté permitida
     return activityStatus.isGranted;
   }
 }

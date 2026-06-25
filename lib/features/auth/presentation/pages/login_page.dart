@@ -17,8 +17,10 @@ class LoginPage extends StatelessWidget {
           } else if (state is AuthFailure) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(state.message),
-                backgroundColor: Colors.red,
+                content: Text(state.message, style: const TextStyle(color: Colors.white)),
+                backgroundColor: const Color(0xFF822B3E),
+                behavior: SnackBarBehavior.floating,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               ),
             );
           }
@@ -30,49 +32,75 @@ class LoginPage extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                  colors: [
+                    Color(0xFF822B3E), // Vino oscuro
+                    Color(0xFFB56576), // Vino principal
+                    Color(0xFFE5989B), // Vino claro
+                  ],
                 ),
               ),
               child: SafeArea(
                 child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.fitness_center,
-                        size: 100,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'Fitness Tracker',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 48),
-
-                      if (state is AuthLoading)
-                        const CircularProgressIndicator(color: Colors.white)
-                      else
-                        ElevatedButton.icon(
-                          onPressed: () {
-                            context.read<AuthBloc>().add(AuthenticateRequested());
-                          },
-                          icon: const Icon(Icons.fingerprint),
-                          label: const Text('Autenticar con Huella'),
-                          style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 32,
-                              vertical: 16,
-                            ),
-                            backgroundColor: Colors.white,
-                            foregroundColor: const Color(0xFF6366F1),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.15),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.favorite_rounded,
+                            size: 100,
+                            color: Colors.white,
                           ),
                         ),
-                    ],
+                        const SizedBox(height: 32),
+                        const Text(
+                          'Fitness Tracker',
+                          style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Tu salud en tus manos',
+                          style: TextStyle(
+                            fontSize: 16,
+                            color: Colors.white.withOpacity(0.8),
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 60),
+
+                        if (state is AuthLoading)
+                          const CircularProgressIndicator(color: Colors.white)
+                        else
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              context.read<AuthBloc>().add(AuthenticateRequested());
+                            },
+                            icon: const Icon(Icons.fingerprint_rounded, size: 28),
+                            label: const Text(
+                              'INGRESAR CON HUELLA',
+                              style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                            ),
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 20),
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF822B3E),
+                              elevation: 8,
+                              shadowColor: Colors.black38,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),

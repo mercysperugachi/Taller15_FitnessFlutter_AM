@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
+import 'dart:math' as math;
+import 'package:sensors_plus/sensors_plus.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+
 import 'features/auth/data/datasources/biometric_datasource.dart';
 import 'features/auth/domain/usecases/authenticate_user.dart';
 import 'features/auth/presentation/bloc/auth_bloc.dart';
 import 'features/auth/presentation/pages/login_page.dart';
 import 'features/steps/presentation/widgets/step_counter_widget.dart';
 import 'features/tracking/presentation/widgets/route_map_widget.dart';
-
-// Importaciones para el Mega Reto
-import 'package:sensors_plus/sensors_plus.dart';
-import 'package:flutter_tts/flutter_tts.dart';
-import 'dart:async';
-import 'dart:math' as math;
+import 'features/tracking/presentation/pages/history_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,9 +29,30 @@ class FitnessApp extends StatelessWidget {
     return MaterialApp(
       title: 'Fitness Tracker',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6366F1)),
+theme: ThemeData(
+        // === PALETA ROJO VINO PASTEL ===
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFB56576), // Primario
+          primary: const Color(0xFFB56576),
+          secondary: const Color(0xFFE5989B), // Secundario
+          background: const Color(0xFFFDF8F9), // Fondo cálido
+        ),
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFFDF8F9),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFFB56576),
+          foregroundColor: Colors.white,
+          elevation: 0,
+          centerTitle: true,
+        ),
+        // ¡AQUÍ ESTÁ EL CAMBIO! (CardThemeData en lugar de CardTheme)
+        cardTheme: CardThemeData(
+          elevation: 4,
+          shadowColor: const Color(0xFFB56576).withOpacity(0.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          color: Colors.white,
+          surfaceTintColor: Colors.white,
+        ),
       ),
       home: BlocProvider(
         create: (_) => AuthBloc(authenticateUser),
@@ -66,7 +87,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 }
 
-// Transformamos HomePage a StatefulWidget para agregar el Mega Reto
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -75,10 +95,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // TTS
   final FlutterTts _flutterTts = FlutterTts();
   
-  // Solo necesitamos el Stream del Acelerómetro
   StreamSubscription<AccelerometerEvent>? _accelSubscription;
   Timer? _debounceTimer;
   Timer? _fallWarningTimer;
@@ -88,8 +106,6 @@ class _HomePageState extends State<HomePage> {
   bool _isTracking = false;
   bool _fallDetected = false;
 
-  // Lista para calcular el promedio de movimiento
-  // Control de tiempo para evitar parpadeos
   DateTime _lastWalkTime = DateTime.fromMillisecondsSinceEpoch(0);
   DateTime _lastRunTime = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -107,7 +123,6 @@ class _HomePageState extends State<HomePage> {
 
   void _startTracking() {
     setState(() => _isTracking = true);
-
     _accelSubscription = accelerometerEventStream().listen((AccelerometerEvent event) {
       _handleAccelerometer(event);
     });
@@ -120,42 +135,30 @@ class _HomePageState extends State<HomePage> {
       (event.x * event.x) + (event.y * event.y) + (event.z * event.z),
     );
 
-    // 1. DETECCIÓN DE CAÍDA
     if (magnitude > 40.0) {
       _triggerFallProtocol();
       return; 
     }
 
-    // 2. DETECCIÓN DE IMPACTO (Picos de gravedad)
     final now = DateTime.now();
-    
-    // Umbrales calibrados
     if (magnitude > 16.5) {
-      _lastRunTime = now; // Es un impacto muy fuerte (Correr)
+      _lastRunTime = now; 
     } else if (magnitude > 11.5) {
-      _lastWalkTime = now; // Es un impacto medio (Caminar)
+      _lastWalkTime = now; 
     }
 
-    // 3. ANÁLISIS DE ESTADO FLUIDO (Ventana de 2.5 segundos)
     String newState = "Detenido";
 
-    // Si hubo un impacto de correr en los últimos 2.5 segundos, mantenemos "Corriendo"
     if (now.difference(_lastRunTime).inMilliseconds < 2500) {
       newState = "Corriendo";
-    } 
-    // Si hubo un impacto de caminar en los últimos 2.5 segundos, mantenemos "Caminando"
-    else if (now.difference(_lastWalkTime).inMilliseconds < 2500) {
+    } else if (now.difference(_lastWalkTime).inMilliseconds < 2500) {
       newState = "Caminando";
     }
 
-    // 4. ACTUALIZAR UI Y HABLAR
     if (_currentState != newState) {
       setState(() => _currentState = newState);
-      
-      // Como ya no hay parpadeos, hablamos INMEDIATAMENTE
       if (_lastAnnouncedState != newState) {
         _lastAnnouncedState = newState;
-        
         String mensajeVoz = "";
         if (newState == "Detenido") {
           mensajeVoz = "te has detenido";
@@ -164,7 +167,6 @@ class _HomePageState extends State<HomePage> {
         } else if (newState == "Corriendo") {
           mensajeVoz = "estás corriendo";
         }
-
         _announce(mensajeVoz);
       }
     }
@@ -190,11 +192,15 @@ class _HomePageState extends State<HomePage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text('¡Caída Detectada!', style: TextStyle(color: Colors.red)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('¡Caída Detectada!', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
         content: const Text('Parece que sufriste una caída brusca. ¿Te encuentras bien?'),
         actions: [
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFFB56576),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+            ),
             onPressed: () {
               _fallWarningTimer?.cancel();
               _fallDetected = false;
@@ -212,6 +218,7 @@ class _HomePageState extends State<HomePage> {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('⚠️ SIN RESPUESTA', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
         content: const Text('No confirmaste tu estado. Asegúrate de pedir ayuda si estás herido.'),
         actions: [
@@ -220,7 +227,7 @@ class _HomePageState extends State<HomePage> {
               _fallDetected = false;
               Navigator.of(context).pop();
             },
-            child: const Text('Cerrar'),
+            child: const Text('Cerrar', style: TextStyle(color: Color(0xFF822B3E))),
           )
         ],
       ),
@@ -254,61 +261,88 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Fitness Tracker'),
-        backgroundColor: const Color(0xFF6366F1),
-        foregroundColor: Colors.white,
-        elevation: 0,
+        title: const Text('Fitness Tracker', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 24)),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.history_rounded, size: 28),
+            tooltip: 'Ver Historial',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const HistoryPage()),
+              );
+            },
+          ),
+        ],
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ==========================================
-            // TUS WIDGETS ORIGINALES INTACTOS
-            // ==========================================
             const StepCounterWidget(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
             const RouteMapWidget(),
             
-            const SizedBox(height: 30),
-            const Divider(thickness: 2),
-            const SizedBox(height: 20),
+            const SizedBox(height: 32),
+            const Divider(thickness: 1, color: Color(0xFFE5989B)),
+            const SizedBox(height: 24),
 
-            // ==========================================
-            // INTERFAZ DEL MEGA RETO
-            // ==========================================
-            const Text(
-              'Mega Reto: Detector Inteligente',
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.deepPurple),
-            ),
-            const SizedBox(height: 20),
-            Icon(
-              _isTracking ? Icons.directions_run : Icons.accessibility_new,
-              size: 80,
-              color: _isTracking ? Colors.green : Colors.grey,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Estado Actual:',
-              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-            ),
-            Text(
-              _currentState,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.deepPurple),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 30),
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 15),
-                backgroundColor: _isTracking ? Colors.red : Colors.deepPurple,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+            // Tarjeta del Mega Reto (Detector de Caídas)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const Text(
+                      'Detector Inteligente',
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Color(0xFF822B3E)),
+                    ),
+                    const SizedBox(height: 24),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 300),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: _isTracking ? const Color(0xFFE5989B).withOpacity(0.3) : Colors.grey[100],
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        _isTracking ? Icons.directions_run_rounded : Icons.accessibility_new_rounded,
+                        size: 80,
+                        color: _isTracking ? const Color(0xFF822B3E) : Colors.grey[400],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      'Estado Actual',
+                      style: TextStyle(fontSize: 14, color: Colors.grey[600], letterSpacing: 1.2, fontWeight: FontWeight.w500),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _currentState,
+                      style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w900, color: Color(0xFF822B3E)),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 32),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+                        backgroundColor: _isTracking ? const Color(0xFF822B3E) : const Color(0xFFB56576),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        minimumSize: const Size(double.infinity, 56), // Botón ancho
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      icon: Icon(_isTracking ? Icons.stop_rounded : Icons.play_arrow_rounded, size: 28),
+                      label: Text(_isTracking ? 'DETENER' : 'INICIAR DETECTOR', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, letterSpacing: 1.5)),
+                      onPressed: _isTracking ? _stopTracking : _startTracking,
+                    ),
+                  ],
+                ),
               ),
-              icon: Icon(_isTracking ? Icons.stop : Icons.play_arrow),
-              label: Text(_isTracking ? 'Detener Detector' : 'Iniciar Detector', style: const TextStyle(fontSize: 16)),
-              onPressed: _isTracking ? _stopTracking : _startTracking,
             ),
+            const SizedBox(height: 20),
           ],
         ),
       ),

@@ -3,11 +3,6 @@ import 'dart:async';
 import '../../../auth/data/datasources/accelerometer_datasource.dart';
 import '../../../auth/domain/entities/step_data.dart';
 
-/// Widget que muestra el contador de pasos
-///
-/// EXPLICACIÓN DIDÁCTICA:
-/// - Usa StreamSubscription para escuchar el EventChannel
-/// - Actualiza UI cada vez que llegan nuevos datos
 class StepCounterWidget extends StatefulWidget {
   const StepCounterWidget({super.key});
 
@@ -37,15 +32,11 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
   }
 
   void _startTracking() async {
-    // Solicitar permisos
     final hasPermission = await _dataSource.requestPermissions();
     if (!hasPermission) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Permisos de sensores denegados'),
-            backgroundColor: Colors.red,
-          ),
+          const SnackBar(content: Text('Permisos de sensores denegados'), backgroundColor: Color(0xFF822B3E)),
         );
       }
       return;
@@ -53,15 +44,11 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
 
     await _dataSource.startCounting();
 
-    // SUSCRIBIRSE AL STREAM
     _subscription = _dataSource.stepStream.listen(
       (data) {
         setState(() {
           _currentData = data;
         });
-      },
-      onError: (error) {
-        print('Error en stream: $error');
       },
     );
 
@@ -73,7 +60,6 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
   void _stopTracking() async {
     await _dataSource.stopCounting();
     _subscription?.cancel();
-
     setState(() {
       _isTracking = false;
     });
@@ -82,58 +68,59 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
   @override
   Widget build(BuildContext context) {
     return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            // Header
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Contador de Pasos',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  'Podómetro',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF822B3E)),
                 ),
                 ElevatedButton.icon(
                   onPressed: _toggleTracking,
-                  icon: Icon(_isTracking ? Icons.stop : Icons.play_arrow),
-                  label: Text(_isTracking ? 'Detener' : 'Iniciar'),
+                  icon: Icon(_isTracking ? Icons.pause_rounded : Icons.play_arrow_rounded),
+                  label: Text(_isTracking ? 'PAUSAR' : 'INICIAR'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _isTracking ? Colors.red : Colors.green,
-                    foregroundColor: Colors.white,
+                    backgroundColor: _isTracking ? const Color(0xFFE5989B) : const Color(0xFFB56576),
+                    foregroundColor: _isTracking ? const Color(0xFF822B3E) : Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
             ),
-            const Divider(),
-
-            // Contador
+            const SizedBox(height: 24),
+            
             Text(
               '${_currentData?.stepCount ?? 0}',
               style: const TextStyle(
-                fontSize: 64,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF6366F1),
+                fontSize: 72,
+                fontWeight: FontWeight.w900,
+                color: Color(0xFF822B3E),
+                height: 1.0,
               ),
             ),
-            const Text('pasos', style: TextStyle(fontSize: 16, color: Colors.grey)),
-            const SizedBox(height: 16),
+            const Text(
+              'PASOS',
+              style: TextStyle(fontSize: 14, color: Colors.grey, fontWeight: FontWeight.bold, letterSpacing: 2),
+            ),
+            const SizedBox(height: 32),
 
-            // Indicadores
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
                 _buildInfoChip(
                   icon: _getActivityIcon(_currentData?.activityType),
                   label: _getActivityLabel(_currentData?.activityType),
-                  color: Colors.blue,
+                  color: const Color(0xFFB56576),
                 ),
                 _buildInfoChip(
-                  icon: Icons.local_fire_department,
+                  icon: Icons.local_fire_department_rounded,
                   label: '${_currentData?.estimatedCalories.toStringAsFixed(1) ?? "0"} cal',
-                  color: Colors.orange,
+                  color: const Color(0xFFB56576),
                 ),
               ],
             ),
@@ -143,22 +130,19 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
     );
   }
 
-  Widget _buildInfoChip({
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
+  Widget _buildInfoChip({required IconData icon, required String label, required Color color}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha:0.1),
+        color: color.withOpacity(0.1),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: color.withOpacity(0.3)),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: color),
-          const SizedBox(width: 6),
-          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w500)),
+          Icon(icon, size: 22, color: color),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
         ],
       ),
     );
@@ -166,27 +150,19 @@ class _StepCounterWidgetState extends State<StepCounterWidget> {
 
   IconData _getActivityIcon(ActivityType? type) {
     switch (type) {
-      case ActivityType.walking:
-        return Icons.directions_walk;
-      case ActivityType.running:
-        return Icons.directions_run;
-      case ActivityType.stationary:
-        return Icons.accessibility_new;
-      default:
-        return Icons.help_outline;
+      case ActivityType.walking: return Icons.directions_walk_rounded;
+      case ActivityType.running: return Icons.directions_run_rounded;
+      case ActivityType.stationary: return Icons.accessibility_new_rounded;
+      default: return Icons.more_horiz_rounded;
     }
   }
 
   String _getActivityLabel(ActivityType? type) {
     switch (type) {
-      case ActivityType.walking:
-        return 'Caminando';
-      case ActivityType.running:
-        return 'Corriendo';
-      case ActivityType.stationary:
-        return 'Quieto';
-      default:
-        return 'Detectando...';
+      case ActivityType.walking: return 'Caminando';
+      case ActivityType.running: return 'Corriendo';
+      case ActivityType.stationary: return 'Quieto';
+      default: return 'Esperando...';
     }
   }
 }
